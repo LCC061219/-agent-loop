@@ -1,0 +1,1 @@
+Smoke test: GitHub integration is working.
