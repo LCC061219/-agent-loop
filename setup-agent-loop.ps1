@@ -1,5 +1,5 @@
-# setup-agent-loop.ps1 — 一键配置三 Agent 本地协同（不用 Orca）
-# 用法：把本文件下载到电脑任意位置，在 PowerShell 里运行：
+# setup-agent-loop.ps1 - One-click setup for local 3-agent collaboration (no Orca)
+# Usage: download this file anywhere on your PC, then run in PowerShell:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-agent-loop.ps1
 $ErrorActionPreference = "Stop"
 
@@ -10,25 +10,25 @@ $repoUrl   = "https://github.com/LCC061219/-agent-loop.git"
 $buddyRepo = "$buddyWs\-agent-loop"
 $codexRepo = "$codexWs\-agent-loop"
 
-Write-Host "== 1/5 创建目录结构 ==" -ForegroundColor Cyan
+Write-Host "== 1/5 Create directory structure ==" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $codexWs, $buddyWs | Out-Null
 Write-Host "  $root"
 
-Write-Host "== 2/5 克隆仓库 ==" -ForegroundColor Cyan
+Write-Host "== 2/5 Clone repositories ==" -ForegroundColor Cyan
 if (-not (Test-Path "$buddyRepo\.git")) {
     git clone $repoUrl $buddyRepo
 } else {
-    Write-Host "  WorkBuddy 仓库已存在，跳过"
+    Write-Host "  WorkBuddy repo already exists, skip"
 }
 if (-not (Test-Path "$codexRepo\.git")) {
     git clone $repoUrl $codexRepo
 } else {
-    Write-Host "  Codex 仓库已存在，跳过"
+    Write-Host "  Codex repo already exists, skip"
 }
 
-Write-Host "== 3/5 写入自动触发脚本 ==" -ForegroundColor Cyan
+Write-Host "== 3/5 Write auto-trigger script ==" -ForegroundColor Cyan
 $trigger = @'
-# auto-trigger.ps1 — 监听仓库新派活，自动触发 WorkBuddy CLI 执行
+# auto-trigger.ps1 - Watch repo for new dispatches, auto-run WorkBuddy CLI
 $ErrorActionPreference = "Continue"
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $repo "auto-trigger.log"
@@ -39,7 +39,7 @@ function Log($msg) {
 Set-Location $repo
 Log "check start"
 
-# 拉取最新内容
+# Pull latest
 git pull --quiet 2>$null
 
 $dispatch = Join-Path $repo "tasks\DISPATCH.md"
@@ -52,10 +52,10 @@ if (Test-Path $dispatch) {
 
     if ($hash -ne $oldHash) {
         Log "new dispatch detected: $hash"
-        # 调用 WorkBuddy 无头执行（-p 非交互，-y 跳过权限确认）
-        codebuddy -p -y "读 tasks/DISPATCH.md 并严格按里面的指令执行，完成后把结果文件写回 tasks/ 并 git 提交推送到 main 分支。"
+        # Run WorkBuddy headless (-p non-interactive, -y skip permission prompts)
+        codebuddy -p -y "Read tasks/DISPATCH.md and strictly follow its instructions. When done, write the result files back to tasks/ and git commit and push to the main branch."
 
-        # 记录已处理，避免重复执行
+        # Mark as handled to avoid repeat runs
         Set-Content -Path $marker -Value $hash
         git add .dispatch-done
         git commit -m "mark dispatch handled" --quiet
@@ -71,28 +71,28 @@ if (Test-Path $dispatch) {
 Set-Content -Path "$buddyRepo\auto-trigger.ps1" -Value $trigger -Encoding UTF8
 Write-Host "  $buddyRepo\auto-trigger.ps1"
 
-Write-Host "== 4/5 注册 Windows 定时任务（每 5 分钟）==" -ForegroundColor Cyan
+Write-Host "== 4/5 Register Windows scheduled task (every 5 min) ==" -ForegroundColor Cyan
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$buddyRepo\auto-trigger.ps1`""
 $triggerDef = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
-Register-ScheduledTask -TaskName "WorkBuddyAutoTrigger" -Action $action -Trigger $triggerDef -Description "监听 agent-loop 仓库新派活并自动触发 WorkBuddy CLI" -Force | Out-Null
-Write-Host "  任务名：WorkBuddyAutoTrigger（每 5 分钟）"
+Register-ScheduledTask -TaskName "WorkBuddyAutoTrigger" -Action $action -Trigger $triggerDef -Description "Watch agent-loop repo for new dispatches and auto-run WorkBuddy CLI" -Force | Out-Null
+Write-Host "  Task: WorkBuddyAutoTrigger (every 5 min)"
 
-Write-Host "== 5/5 检查 WorkBuddy CLI ==" -ForegroundColor Cyan
+Write-Host "== 5/5 Check WorkBuddy CLI ==" -ForegroundColor Cyan
 if (Get-Command codebuddy -ErrorAction SilentlyContinue) {
-    Write-Host "  codebuddy 已安装：$(codebuddy --version)" -ForegroundColor Green
+    Write-Host "  codebuddy installed: $(codebuddy --version)" -ForegroundColor Green
 } else {
-    Write-Host "  未检测到 codebuddy，请先安装：" -ForegroundColor Yellow
+    Write-Host "  codebuddy not found. Install first:" -ForegroundColor Yellow
     Write-Host "  irm https://www.codebuddy.cn/cli/install.ps1 | iex" -ForegroundColor Yellow
 }
 
 Write-Host ""
-Write-Host "配置完成！" -ForegroundColor Green
-Write-Host "Codex 工作区：$codexRepo"
-Write-Host "WorkBuddy 工作区：$buddyRepo"
+Write-Host "Setup done!" -ForegroundColor Green
+Write-Host "Codex workspace: $codexRepo"
+Write-Host "WorkBuddy workspace: $buddyRepo"
 Write-Host ""
-Write-Host "下一步（手动，约 2 分钟）："
-Write-Host "1. 在 Codex 里把主目录设为 $codexRepo，并挂载 $buddyRepo"
-Write-Host "2. 在 WorkBuddy 里把主目录设为 $buddyRepo，并挂载 $codexRepo"
-Write-Host "3. 手动测试一次自动触发："
+Write-Host "Next steps (manual, ~2 min):"
+Write-Host "1. In Codex, set main dir to $codexRepo and mount $buddyRepo"
+Write-Host "2. In WorkBuddy, set main dir to $buddyRepo and mount $codexRepo"
+Write-Host "3. Test auto-trigger once manually:"
 Write-Host "   powershell -NoProfile -ExecutionPolicy Bypass -File `"$buddyRepo\auto-trigger.ps1`""
-Write-Host "   （仓库里已有待执行的 DISPATCH.md，这次测试会直接开跑 T1-T3）"
+Write-Host "   (DISPATCH.md is already pending in the repo, so this test will start T1-T3 right away)"
